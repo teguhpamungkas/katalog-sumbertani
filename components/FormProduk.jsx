@@ -1,8 +1,9 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState, useTransition } from "react";
 import Input from "@/components/Input";
 import Tombol from "@/components/Tombol";
+import { buatDeskripsiAI } from "@/app/admin/actions";
 
 // Dipakai untuk tambah produk (US-08) dan ubah produk (US-09).
 // Nama field sama dengan kolom tabel "produk".
@@ -11,6 +12,29 @@ export default function FormProduk({ produk = {}, labelTombol, action }) {
     action || (() => {}),
     null
   );
+
+  const [nama, setNama] = useState(produk.nama || "");
+  const [kategori, setKategori] = useState(produk.kategori || "");
+  const [deskripsi, setDeskripsi] = useState(produk.deskripsi || "");
+  const [aiError, setAiError] = useState("");
+  const [isGenerating, startGenerate] = useTransition();
+
+  function handleBuatDeskripsiAI() {
+    setAiError("");
+    if (!nama.trim()) {
+      setAiError("Isi nama produk terlebih dahulu sebelum membuat deskripsi AI.");
+      return;
+    }
+
+    startGenerate(async () => {
+      const hasil = await buatDeskripsiAI({ nama, kategori });
+      if (hasil?.error) {
+        setAiError(hasil.error);
+      } else if (hasil?.deskripsi) {
+        setDeskripsi(hasil.deskripsi);
+      }
+    });
+  }
 
   return (
     <form action={formAction} className="flex max-w-xl flex-col gap-4">
@@ -22,7 +46,13 @@ export default function FormProduk({ produk = {}, labelTombol, action }) {
 
       {produk?.id && <input type="hidden" name="id" value={produk.id} />}
 
-      <Input label="Nama produk" name="nama" defaultValue={produk.nama} required />
+      <Input
+        label="Nama produk"
+        name="nama"
+        value={nama}
+        onChange={(e) => setNama(e.target.value)}
+        required
+      />
 
       <Input
         label="Harga (Rp)"
@@ -33,7 +63,12 @@ export default function FormProduk({ produk = {}, labelTombol, action }) {
         required
       />
 
-      <Input label="Kategori" name="kategori" defaultValue={produk.kategori} />
+      <Input
+        label="Kategori"
+        name="kategori"
+        value={kategori}
+        onChange={(e) => setKategori(e.target.value)}
+      />
 
       <div className="flex flex-col gap-1.5 text-sm font-semibold">
         <label htmlFor="foto">Upload foto produk</label>
@@ -65,7 +100,31 @@ export default function FormProduk({ produk = {}, labelTombol, action }) {
         )}
       </div>
 
-      <Input label="Deskripsi" name="deskripsi" textarea defaultValue={produk.deskripsi} />
+      <div className="flex flex-col gap-1.5 text-sm font-semibold">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <label htmlFor="deskripsi">Deskripsi</label>
+          <Tombol
+            type="button"
+            varian="garis"
+            onClick={handleBuatDeskripsiAI}
+            disabled={isGenerating || isPending}
+            className="px-3 py-1.5 text-xs"
+          >
+            {isGenerating ? "Membuat deskripsi..." : "Buat deskripsi dengan AI"}
+          </Tombol>
+        </div>
+        <textarea
+          id="deskripsi"
+          name="deskripsi"
+          rows={4}
+          value={deskripsi}
+          onChange={(e) => setDeskripsi(e.target.value)}
+          className="w-full rounded-lg border border-garis bg-latar px-3 py-2.5 text-base font-normal text-teks placeholder:text-teks-lembut focus:border-utama focus:outline-none"
+        />
+        {aiError && (
+          <p className="text-xs font-normal text-bahaya">{aiError}</p>
+        )}
+      </div>
 
       <div className="flex gap-3">
         <Tombol type="submit" disabled={isPending}>

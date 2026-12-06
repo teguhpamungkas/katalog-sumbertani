@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { createSessionClient } from "@/lib/supabase/auth";
 import { createServerClient } from "@/lib/supabase/server";
+import { generateDeskripsiProduk } from "@/lib/gemini";
 
 export async function login(prevStateOrFormData, formDataArg) {
   const formData =
@@ -365,4 +366,44 @@ export async function hapusProduk(prevStateOrFormData, formDataArg) {
   revalidatePath("/admin");
   revalidatePath("/");
   return { success: true };
+}
+
+export async function buatDeskripsiAI({ nama, kategori }) {
+  const namaBersih = nama?.toString().trim();
+  const kategoriBersih = kategori?.toString().trim() || "";
+
+  if (!namaBersih) {
+    return {
+      error: "Isi nama produk terlebih dahulu sebelum membuat deskripsi AI.",
+    };
+  }
+
+  let supabase;
+  try {
+    supabase = await createSessionClient();
+  } catch (err) {
+    return { error: err.message || "Gagal membuat koneksi sesi admin." };
+  }
+
+  // Periksa apakah admin sedang login (aturan keamanan nomor 3)
+  const {
+    data: { user },
+    error: userError,
+  } = await supabase.auth.getUser();
+
+  if (userError || !user) {
+    return { error: "Akses ditolak. Anda harus login sebagai admin." };
+  }
+
+  try {
+    const deskripsi = await generateDeskripsiProduk({
+      nama: namaBersih,
+      kategori: kategoriBersih,
+    });
+    return { deskripsi };
+  } catch (err) {
+    return {
+      error: err.message || "Gagal membuat deskripsi produk dengan AI.",
+    };
+  }
 }
