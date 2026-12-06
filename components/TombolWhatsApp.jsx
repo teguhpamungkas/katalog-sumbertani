@@ -1,5 +1,5 @@
 import { toko } from "@/lib/toko";
-import { formatRupiah } from "@/lib/format";
+import { ambilInfoHarga, formatRupiah } from "@/lib/format";
 import { isProdukHabis } from "@/lib/stok";
 
 export default function TombolWhatsApp({ produk }) {
@@ -16,8 +16,9 @@ export default function TombolWhatsApp({ produk }) {
     );
   }
 
+  const { hargaAktif } = ambilInfoHarga(produk);
   const nomor = (toko.nomorWhatsApp || "").replace(/[^0-9]/g, "");
-  const pesan = `Halo, saya ingin memesan ${produk.nama} seharga ${formatRupiah(produk.harga)}`;
+  const pesan = `Halo, saya ingin memesan ${produk.nama} seharga ${formatRupiah(hargaAktif)}`;
   const url = `https://wa.me/${nomor}?text=${encodeURIComponent(pesan)}`;
 
   return (

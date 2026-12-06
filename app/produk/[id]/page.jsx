@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import GaleriProduk from "@/components/GaleriProduk";
 import KartuProduk from "@/components/KartuProduk";
 import TombolWhatsApp from "@/components/TombolWhatsApp";
-import { formatRupiah } from "@/lib/format";
+import { ambilInfoHarga, formatRupiah } from "@/lib/format";
 import { ambilDaftarFoto } from "@/lib/foto";
 import { isProdukHabis } from "@/lib/stok";
 import { createServerClient } from "@/lib/supabase/server";
@@ -48,6 +48,8 @@ export default async function HalamanDetailProduk({ params }) {
 
   const daftarFoto = ambilDaftarFoto(produk);
   const habis = isProdukHabis(produk);
+  const { hargaAktif, hargaNormal, adaDiskon } = ambilInfoHarga(produk);
+  const badge = produk.badge?.trim();
 
   return (
     <>
@@ -64,11 +66,29 @@ export default async function HalamanDetailProduk({ params }) {
                 Habis
               </span>
             )}
+            {badge && (
+              <span
+                className={`rounded-md px-2 py-0.5 text-xs font-semibold ${
+                  badge === "Terlaris"
+                    ? "bg-harga text-white"
+                    : "bg-utama text-white"
+                }`}
+              >
+                {badge}
+              </span>
+            )}
           </div>
           <h1 className="text-3xl font-extrabold leading-tight tracking-tight">{produk.nama}</h1>
-          <p className="self-start rounded-md bg-harga-latar px-3 py-1 text-xl font-bold text-harga">
-            {formatRupiah(produk.harga)}
-          </p>
+          <div className="flex flex-wrap items-baseline gap-3">
+            <p className="rounded-md bg-harga-latar px-3 py-1 text-xl font-bold text-harga">
+              {formatRupiah(hargaAktif)}
+            </p>
+            {adaDiskon && (
+              <p className="text-base text-teks-lembut line-through">
+                {formatRupiah(hargaNormal)}
+              </p>
+            )}
+          </div>
           {!habis && typeof produk.stok === "number" && (
             <p className="text-sm text-teks-lembut">Stok tersedia: {produk.stok}</p>
           )}

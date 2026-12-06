@@ -18,6 +18,12 @@ export default function FormProduk({ produk = {}, labelTombol, action }) {
   const [harga, setHarga] = useState(
     produk.harga !== undefined && produk.harga !== null ? String(produk.harga) : ""
   );
+  const [hargaDiskon, setHargaDiskon] = useState(
+    produk.harga_diskon !== undefined && produk.harga_diskon !== null
+      ? String(produk.harga_diskon)
+      : ""
+  );
+  const [badge, setBadge] = useState(produk.badge || "");
   const [stok, setStok] = useState(
     produk.stok !== undefined && produk.stok !== null ? String(produk.stok) : "1"
   );
@@ -69,7 +75,7 @@ export default function FormProduk({ produk = {}, labelTombol, action }) {
       />
 
       <Input
-        label="Harga (Rp)"
+        label="Harga normal (Rp)"
         name="harga"
         type="number"
         min="0"
@@ -77,6 +83,34 @@ export default function FormProduk({ produk = {}, labelTombol, action }) {
         onChange={(e) => setHarga(e.target.value)}
         required
       />
+
+      <div className="flex flex-col gap-1">
+        <Input
+          label="Harga diskon (Rp, opsional)"
+          name="harga_diskon"
+          type="number"
+          min="0"
+          value={hargaDiskon}
+          onChange={(e) => setHargaDiskon(e.target.value)}
+        />
+        <p className="text-xs text-teks-lembut">
+          Kosongkan jika tidak sedang promo. Harus lebih kecil dari harga normal.
+        </p>
+      </div>
+
+      <label className="flex flex-col gap-1.5 text-sm font-semibold">
+        Label produk (badge)
+        <select
+          name="badge"
+          value={badge}
+          onChange={(e) => setBadge(e.target.value)}
+          className="w-full rounded-lg border border-garis bg-latar px-3 py-2.5 text-base font-normal text-teks focus:border-utama focus:outline-none"
+        >
+          <option value="">Tidak ada</option>
+          <option value="Baru">Baru</option>
+          <option value="Terlaris">Terlaris</option>
+        </select>
+      </label>
 
       <div className="flex flex-col gap-1">
         <Input

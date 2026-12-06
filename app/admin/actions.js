@@ -211,6 +211,8 @@ async function prosesFotoForm(formData) {
 function bacaInputProduk(formData) {
   const nama = formData?.get("nama")?.toString().trim();
   const hargaRaw = formData?.get("harga")?.toString().trim();
+  const hargaDiskonRaw = formData?.get("harga_diskon")?.toString().trim();
+  const badge = formData?.get("badge")?.toString().trim() || null;
   const stokRaw = formData?.get("stok")?.toString().trim();
   const kategori = formData?.get("kategori")?.toString().trim() || null;
   const deskripsi = formData?.get("deskripsi")?.toString().trim() || null;
@@ -224,6 +226,17 @@ function bacaInputProduk(formData) {
     return { error: "Harga produk harus berupa angka positif." };
   }
 
+  let hargaDiskon = null;
+  if (hargaDiskonRaw !== undefined && hargaDiskonRaw !== "") {
+    hargaDiskon = parseInt(hargaDiskonRaw, 10);
+    if (isNaN(hargaDiskon) || hargaDiskon < 0) {
+      return { error: "Harga diskon harus berupa angka 0 atau lebih." };
+    }
+    if (hargaDiskon >= harga) {
+      return { error: "Harga diskon harus lebih kecil dari harga normal." };
+    }
+  }
+
   const stok = stokRaw === undefined || stokRaw === "" ? 1 : parseInt(stokRaw, 10);
   if (isNaN(stok) || stok < 0) {
     return { error: "Stok produk harus berupa angka 0 atau lebih." };
@@ -231,18 +244,45 @@ function bacaInputProduk(formData) {
 
   return {
     data: { nama, harga, kategori, deskripsi },
-    stok,
+    opsional: {
+      stok,
+      harga_diskon: hargaDiskon,
+      badge,
+    },
   };
 }
 
+const KOLOM_OPSIONAL = [
+  {
+    nama: "galeri",
+    aktif: (nilai) => Array.isArray(nilai) && nilai.length > 0,
+    sql: "alter table public.produk add column if not exists galeri jsonb not null default '[]'::jsonb;",
+  },
+  {
+    nama: "stok",
+    aktif: (nilai) => nilai === 0,
+    sql: "alter table public.produk add column if not exists stok integer not null default 1 check (stok >= 0);",
+  },
+  {
+    nama: "harga_diskon",
+    aktif: (nilai) => nilai !== null && nilai !== undefined,
+    sql: "alter table public.produk add column if not exists harga_diskon integer check (harga_diskon >= 0);",
+  },
+  {
+    nama: "badge",
+    aktif: (nilai) => Boolean(nilai),
+    sql: "alter table public.produk add column if not exists badge text;",
+  },
+];
+
 /**
  * Menyimpan produk baru atau pembaruan produk ke tabel "produk".
- * Menangani kasus jika kolom opsional ("galeri" / "stok") belum ditambahkan di Supabase.
+ * Menangani kasus jika kolom opsional belum ditambahkan di Supabase.
  */
-async function simpanKeTabelProduk(supabase, { id, payload, galeri, stok }) {
-  const dataSimpan = { ...payload, galeri, stok };
+async function simpanKeTabelProduk(supabase, { id, payload, opsional }) {
+  const dataSimpan = { ...payload, ...opsional };
 
-  for (let attempt = 0; attempt < 3; attempt++) {
+  for (let attempt = 0; attempt <= KOLOM_OPSIONAL.length; attempt++) {
     const query = id
       ? supabase.from("produk").update(dataSimpan).eq("id", id)
       : supabase.from("produk").insert(dataSimpan);
@@ -254,26 +294,21 @@ async function simpanKeTabelProduk(supabase, { id, payload, galeri, stok }) {
     const missingColError =
       msg.includes("column") || msg.includes("schema cache");
 
-    if (missingColError && msg.includes("galeri") && "galeri" in dataSimpan) {
-      if (galeri.length > 0) {
-        return (
-          "Kolom 'galeri' belum ada di tabel produk Supabase. " +
-          "Jalankan di Supabase SQL Editor: alter table public.produk add column if not exists galeri jsonb not null default '[]'::jsonb;"
-        );
-      }
-      delete dataSimpan.galeri;
-      continue;
-    }
+    if (missingColError) {
+      const kolomHilang = KOLOM_OPSIONAL.find(
+        (col) => col.nama in dataSimpan && msg.includes(col.nama)
+      );
 
-    if (missingColError && msg.includes("stok") && "stok" in dataSimpan) {
-      if (stok === 0) {
-        return (
-          "Kolom 'stok' belum ada di tabel produk Supabase. " +
-          "Jalankan di Supabase SQL Editor: alter table public.produk add column if not exists stok integer not null default 1 check (stok >= 0);"
-        );
+      if (kolomHilang) {
+        if (kolomHilang.aktif(dataSimpan[kolomHilang.nama])) {
+          return (
+            `Kolom '${kolomHilang.nama}' belum ada di tabel produk Supabase. ` +
+            `Jalankan di Supabase SQL Editor: ${kolomHilang.sql}`
+          );
+        }
+        delete dataSimpan[kolomHilang.nama];
+        continue;
       }
-      delete dataSimpan.stok;
-      continue;
     }
 
     return msg || "Gagal menyimpan produk ke database.";
@@ -321,8 +356,10 @@ export async function tambahProduk(prevStateOrFormData, formDataArg) {
       ...hasilInput.data,
       foto_url: fotoUrl,
     },
-    galeri,
-    stok: hasilInput.stok,
+    opsional: {
+      ...hasilInput.opsional,
+      galeri,
+    },
   });
 
   if (pesanError) {
@@ -378,8 +415,10 @@ export async function ubahProduk(prevStateOrFormData, formDataArg) {
       ...hasilInput.data,
       foto_url: fotoUrl,
     },
-    galeri,
-    stok: hasilInput.stok,
+    opsional: {
+      ...hasilInput.opsional,
+      galeri,
+    },
   });
 
   if (pesanError) {

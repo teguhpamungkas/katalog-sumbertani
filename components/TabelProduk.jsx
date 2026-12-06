@@ -1,6 +1,6 @@
 "use client";
 
-import { formatRupiah } from "@/lib/format";
+import { ambilInfoHarga, formatRupiah } from "@/lib/format";
 import { isProdukHabis } from "@/lib/stok";
 import Tombol from "@/components/Tombol";
 import { hapusProduk } from "@/app/admin/actions";
@@ -29,6 +29,9 @@ export default function TabelProduk({ daftarProduk }) {
         <tbody>
           {daftarProduk.map((produk) => {
             const habis = isProdukHabis(produk);
+            const { hargaAktif, hargaNormal, adaDiskon } = ambilInfoHarga(produk);
+            const badge = produk.badge?.trim();
+
             return (
               <tr key={produk.id} className="border-t border-garis">
                 <td className="px-4 py-3">
@@ -38,11 +41,33 @@ export default function TabelProduk({ daftarProduk }) {
                       alt=""
                       className="h-10 w-10 rounded-md object-cover bg-permukaan"
                     />
-                    <span className="font-semibold">{produk.nama}</span>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-semibold">{produk.nama}</span>
+                      {badge && (
+                        <span
+                          className={`rounded-md px-2 py-0.5 text-xs font-semibold ${
+                            badge === "Terlaris"
+                              ? "bg-harga text-white"
+                              : "bg-utama text-white"
+                          }`}
+                        >
+                          {badge}
+                        </span>
+                      )}
+                    </div>
                   </div>
                 </td>
                 <td className="px-4 py-3 text-teks-lembut">{produk.kategori}</td>
-                <td className="px-4 py-3">{formatRupiah(produk.harga)}</td>
+                <td className="px-4 py-3">
+                  <div className="flex flex-col">
+                    <span>{formatRupiah(hargaAktif)}</span>
+                    {adaDiskon && (
+                      <span className="text-xs text-teks-lembut line-through">
+                        {formatRupiah(hargaNormal)}
+                      </span>
+                    )}
+                  </div>
+                </td>
                 <td className="px-4 py-3">
                   {habis ? (
                     <span className="rounded-md bg-bahaya px-2 py-0.5 text-xs font-semibold text-white">
