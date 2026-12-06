@@ -4,6 +4,7 @@ import { useActionState, useState, useTransition } from "react";
 import Input from "@/components/Input";
 import Tombol from "@/components/Tombol";
 import { buatDeskripsiAI } from "@/app/admin/actions";
+import { ambilDaftarFoto } from "@/lib/foto";
 
 // Dipakai untuk tambah produk (US-08) dan ubah produk (US-09).
 // Nama field sama dengan kolom tabel "produk".
@@ -14,7 +15,16 @@ export default function FormProduk({ produk = {}, labelTombol, action }) {
   );
 
   const [nama, setNama] = useState(produk.nama || "");
+  const [harga, setHarga] = useState(
+    produk.harga !== undefined && produk.harga !== null ? String(produk.harga) : ""
+  );
+  const [stok, setStok] = useState(
+    produk.stok !== undefined && produk.stok !== null ? String(produk.stok) : "1"
+  );
   const [kategori, setKategori] = useState(produk.kategori || "");
+  const [fotoTersimpan, setFotoTersimpan] = useState(() =>
+    ambilDaftarFoto(produk)
+  );
   const [deskripsi, setDeskripsi] = useState(produk.deskripsi || "");
   const [aiError, setAiError] = useState("");
   const [isGenerating, startGenerate] = useTransition();
@@ -34,6 +44,10 @@ export default function FormProduk({ produk = {}, labelTombol, action }) {
         setDeskripsi(hasil.deskripsi);
       }
     });
+  }
+
+  function handleHapusFotoLama(indexHapus) {
+    setFotoTersimpan((prev) => prev.filter((_, idx) => idx !== indexHapus));
   }
 
   return (
@@ -59,9 +73,23 @@ export default function FormProduk({ produk = {}, labelTombol, action }) {
         name="harga"
         type="number"
         min="0"
-        defaultValue={produk.harga}
+        value={harga}
+        onChange={(e) => setHarga(e.target.value)}
         required
       />
+
+      <div className="flex flex-col gap-1">
+        <Input
+          label="Stok"
+          name="stok"
+          type="number"
+          min="0"
+          value={stok}
+          onChange={(e) => setStok(e.target.value)}
+          required
+        />
+        <p className="text-xs text-teks-lembut">Isi 0 jika stok habis.</p>
+      </div>
 
       <Input
         label="Kategori"
@@ -77,24 +105,44 @@ export default function FormProduk({ produk = {}, labelTombol, action }) {
           name="foto"
           type="file"
           accept="image/*"
+          multiple
           className="w-full rounded-lg border border-garis bg-latar px-3 py-2 text-sm text-teks file:mr-3 file:rounded-md file:border-0 file:bg-permukaan file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-teks hover:file:bg-garis focus:border-utama focus:outline-none"
         />
         <p className="text-xs font-normal text-teks-lembut">
-          Pilih file gambar (JPG, PNG, WEBP, atau SVG). Maksimal 5 MB.
+          Bisa memilih lebih dari satu gambar (JPG, PNG, WEBP, atau SVG). Maksimal 5 MB per file.
         </p>
 
-        {produk.foto_url && (
-          <div className="mt-2 flex items-center gap-3">
-            <img
-              src={produk.foto_url}
-              alt="Foto saat ini"
-              className="h-14 w-14 rounded-lg border border-garis bg-permukaan object-cover"
-            />
-            <div className="flex flex-col">
-              <span className="text-xs font-normal text-teks-lembut">
-                Foto saat ini (biarkan kosong jika tidak ingin mengubah foto)
-              </span>
-              <input type="hidden" name="foto_url_lama" value={produk.foto_url} />
+        {fotoTersimpan.length > 0 && (
+          <div className="mt-2 flex flex-col gap-2">
+            <span className="text-xs font-normal text-teks-lembut">
+              Foto saat ini ({fotoTersimpan.length} foto):
+            </span>
+            <div className="flex flex-wrap gap-3">
+              {fotoTersimpan.map((url, idx) => (
+                <div
+                  key={`${url}-${idx}`}
+                  className="flex flex-col items-center gap-1 rounded-lg border border-garis bg-permukaan p-2"
+                >
+                  <input type="hidden" name="foto_lama" value={url} />
+                  <img
+                    src={url}
+                    alt={`Foto ${idx + 1}`}
+                    className="h-16 w-16 rounded-md object-cover"
+                  />
+                  {idx === 0 && (
+                    <span className="text-[11px] font-semibold text-utama">
+                      Utama
+                    </span>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => handleHapusFotoLama(idx)}
+                    className="text-xs font-normal text-bahaya underline underline-offset-2"
+                  >
+                    Hapus
+                  </button>
+                </div>
+              ))}
             </div>
           </div>
         )}

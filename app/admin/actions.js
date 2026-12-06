@@ -170,15 +170,50 @@ async function uploadFotoProduk(file) {
   return publicUrlData.publicUrl;
 }
 
-export async function tambahProduk(prevStateOrFormData, formDataArg) {
-  const formData =
-    formDataArg instanceof FormData ? formDataArg : prevStateOrFormData;
+/**
+ * Mengunggah satu atau beberapa file foto dari form produk dan menggabungkannya
+ * dengan foto lama yang dipertahankan.
+ */
+async function prosesFotoForm(formData) {
+  const fotoLama = formData
+    .getAll("foto_lama")
+    .map((v) => v?.toString().trim())
+    .filter(Boolean);
 
+  const fotoUrlLamaTunggal = formData.get("foto_url_lama")?.toString().trim();
+  if (fotoLama.length === 0 && fotoUrlLamaTunggal) {
+    fotoLama.push(fotoUrlLamaTunggal);
+  }
+
+  const fileBaru = formData
+    .getAll("foto")
+    .filter((f) => f && typeof f === "object" && f.size > 0 && f.name);
+
+  const fotoBaruUrls = [];
+  for (const file of fileBaru) {
+    const url = await uploadFotoProduk(file);
+    fotoBaruUrls.push(url);
+  }
+
+  const semuaFoto = [];
+  for (const url of [...fotoLama, ...fotoBaruUrls]) {
+    if (url && !semuaFoto.includes(url)) {
+      semuaFoto.push(url);
+    }
+  }
+
+  return {
+    fotoUrl: semuaFoto[0] || null,
+    galeri: semuaFoto.slice(1),
+  };
+}
+
+function bacaInputProduk(formData) {
   const nama = formData?.get("nama")?.toString().trim();
   const hargaRaw = formData?.get("harga")?.toString().trim();
+  const stokRaw = formData?.get("stok")?.toString().trim();
   const kategori = formData?.get("kategori")?.toString().trim() || null;
   const deskripsi = formData?.get("deskripsi")?.toString().trim() || null;
-  const fotoFile = formData?.get("foto");
 
   if (!nama) {
     return { error: "Nama produk wajib diisi." };
@@ -187,6 +222,73 @@ export async function tambahProduk(prevStateOrFormData, formDataArg) {
   const harga = parseInt(hargaRaw, 10);
   if (isNaN(harga) || harga < 0) {
     return { error: "Harga produk harus berupa angka positif." };
+  }
+
+  const stok = stokRaw === undefined || stokRaw === "" ? 1 : parseInt(stokRaw, 10);
+  if (isNaN(stok) || stok < 0) {
+    return { error: "Stok produk harus berupa angka 0 atau lebih." };
+  }
+
+  return {
+    data: { nama, harga, kategori, deskripsi },
+    stok,
+  };
+}
+
+/**
+ * Menyimpan produk baru atau pembaruan produk ke tabel "produk".
+ * Menangani kasus jika kolom opsional ("galeri" / "stok") belum ditambahkan di Supabase.
+ */
+async function simpanKeTabelProduk(supabase, { id, payload, galeri, stok }) {
+  const dataSimpan = { ...payload, galeri, stok };
+
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const query = id
+      ? supabase.from("produk").update(dataSimpan).eq("id", id)
+      : supabase.from("produk").insert(dataSimpan);
+
+    const { error } = await query;
+    if (!error) return null;
+
+    const msg = error.message || "";
+    const missingColError =
+      msg.includes("column") || msg.includes("schema cache");
+
+    if (missingColError && msg.includes("galeri") && "galeri" in dataSimpan) {
+      if (galeri.length > 0) {
+        return (
+          "Kolom 'galeri' belum ada di tabel produk Supabase. " +
+          "Jalankan di Supabase SQL Editor: alter table public.produk add column if not exists galeri jsonb not null default '[]'::jsonb;"
+        );
+      }
+      delete dataSimpan.galeri;
+      continue;
+    }
+
+    if (missingColError && msg.includes("stok") && "stok" in dataSimpan) {
+      if (stok === 0) {
+        return (
+          "Kolom 'stok' belum ada di tabel produk Supabase. " +
+          "Jalankan di Supabase SQL Editor: alter table public.produk add column if not exists stok integer not null default 1 check (stok >= 0);"
+        );
+      }
+      delete dataSimpan.stok;
+      continue;
+    }
+
+    return msg || "Gagal menyimpan produk ke database.";
+  }
+
+  return "Gagal menyimpan produk ke database.";
+}
+
+export async function tambahProduk(prevStateOrFormData, formDataArg) {
+  const formData =
+    formDataArg instanceof FormData ? formDataArg : prevStateOrFormData;
+
+  const hasilInput = bacaInputProduk(formData);
+  if (hasilInput.error) {
+    return { error: hasilInput.error };
   }
 
   let supabase;
@@ -206,34 +308,25 @@ export async function tambahProduk(prevStateOrFormData, formDataArg) {
     return { error: "Akses ditolak. Anda harus login sebagai admin." };
   }
 
-  let fotoUrl = formData?.get("foto_url_lama")?.toString().trim() || null;
-
-  // Jika ada file foto yang dipilih, unggah ke Supabase Storage
-  if (
-    fotoFile &&
-    typeof fotoFile === "object" &&
-    fotoFile.size > 0 &&
-    fotoFile.name
-  ) {
-    try {
-      fotoUrl = await uploadFotoProduk(fotoFile);
-    } catch (err) {
-      return { error: err.message || "Gagal mengunggah foto produk." };
-    }
+  let fotoUrl = null;
+  let galeri = [];
+  try {
+    ({ fotoUrl, galeri } = await prosesFotoForm(formData));
+  } catch (err) {
+    return { error: err.message || "Gagal mengunggah foto produk." };
   }
 
-  const { error: insertError } = await supabase.from("produk").insert({
-    nama,
-    harga,
-    kategori,
-    foto_url: fotoUrl,
-    deskripsi,
+  const pesanError = await simpanKeTabelProduk(supabase, {
+    payload: {
+      ...hasilInput.data,
+      foto_url: fotoUrl,
+    },
+    galeri,
+    stok: hasilInput.stok,
   });
 
-  if (insertError) {
-    return {
-      error: insertError.message || "Gagal menyimpan produk baru ke database.",
-    };
+  if (pesanError) {
+    return { error: pesanError };
   }
 
   revalidatePath("/admin");
@@ -246,23 +339,13 @@ export async function ubahProduk(prevStateOrFormData, formDataArg) {
     formDataArg instanceof FormData ? formDataArg : prevStateOrFormData;
 
   const id = formData?.get("id")?.toString();
-  const nama = formData?.get("nama")?.toString().trim();
-  const hargaRaw = formData?.get("harga")?.toString().trim();
-  const kategori = formData?.get("kategori")?.toString().trim() || null;
-  const deskripsi = formData?.get("deskripsi")?.toString().trim() || null;
-  const fotoFile = formData?.get("foto");
-
   if (!id) {
     return { error: "ID produk tidak valid." };
   }
 
-  if (!nama) {
-    return { error: "Nama produk wajib diisi." };
-  }
-
-  const harga = parseInt(hargaRaw, 10);
-  if (isNaN(harga) || harga < 0) {
-    return { error: "Harga produk harus berupa angka positif." };
+  const hasilInput = bacaInputProduk(formData);
+  if (hasilInput.error) {
+    return { error: hasilInput.error };
   }
 
   let supabase;
@@ -281,36 +364,26 @@ export async function ubahProduk(prevStateOrFormData, formDataArg) {
     return { error: "Akses ditolak. Anda harus login sebagai admin." };
   }
 
-  let fotoUrl = formData?.get("foto_url_lama")?.toString().trim() || null;
-
-  if (
-    fotoFile &&
-    typeof fotoFile === "object" &&
-    fotoFile.size > 0 &&
-    fotoFile.name
-  ) {
-    try {
-      fotoUrl = await uploadFotoProduk(fotoFile);
-    } catch (err) {
-      return { error: err.message || "Gagal mengunggah foto produk." };
-    }
+  let fotoUrl = null;
+  let galeri = [];
+  try {
+    ({ fotoUrl, galeri } = await prosesFotoForm(formData));
+  } catch (err) {
+    return { error: err.message || "Gagal mengunggah foto produk." };
   }
 
-  const { error: updateError } = await supabase
-    .from("produk")
-    .update({
-      nama,
-      harga,
-      kategori,
+  const pesanError = await simpanKeTabelProduk(supabase, {
+    id,
+    payload: {
+      ...hasilInput.data,
       foto_url: fotoUrl,
-      deskripsi,
-    })
-    .eq("id", id);
+    },
+    galeri,
+    stok: hasilInput.stok,
+  });
 
-  if (updateError) {
-    return {
-      error: updateError.message || "Gagal memperbarui data produk.",
-    };
+  if (pesanError) {
+    return { error: pesanError };
   }
 
   revalidatePath("/admin");

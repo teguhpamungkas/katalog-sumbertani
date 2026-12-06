@@ -1,7 +1,21 @@
 import { toko } from "@/lib/toko";
 import { formatRupiah } from "@/lib/format";
+import { isProdukHabis } from "@/lib/stok";
 
 export default function TombolWhatsApp({ produk }) {
+  if (isProdukHabis(produk)) {
+    return (
+      <button
+        type="button"
+        disabled
+        aria-disabled="true"
+        className="inline-flex w-full cursor-not-allowed items-center justify-center rounded-lg border border-garis bg-permukaan px-5 py-3 font-semibold text-teks-lembut sm:w-auto"
+      >
+        Stok habis
+      </button>
+    );
+  }
+
   const nomor = (toko.nomorWhatsApp || "").replace(/[^0-9]/g, "");
   const pesan = `Halo, saya ingin memesan ${produk.nama} seharga ${formatRupiah(produk.harga)}`;
   const url = `https://wa.me/${nomor}?text=${encodeURIComponent(pesan)}`;
