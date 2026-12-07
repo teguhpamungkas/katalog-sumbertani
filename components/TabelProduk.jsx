@@ -47,7 +47,7 @@ export default function TabelProduk({ daftarProduk }) {
                         <span
                           className={`rounded-md px-2 py-0.5 text-xs font-semibold ${
                             badge === "Terlaris"
-                              ? "bg-harga text-white"
+                              ? "border border-garis bg-harga-latar text-harga"
                               : "bg-utama text-white"
                           }`}
                         >

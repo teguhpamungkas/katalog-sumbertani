@@ -25,6 +25,34 @@
 html {
   color: var(--color-teks);
   background: var(--color-latar);
+  color-scheme: light;
+}
+
+html.dark {
+  --color-latar: #111815;
+  --color-permukaan: #1a2420;
+  --color-garis: #2c3a33;
+  --color-teks: #eef3f0;
+  --color-teks-lembut: #a5b5ad;
+
+  --color-utama: #258560;
+  --color-utama-gelap: #1c6b4d;
+
+  --color-harga: #f5b951;
+  --color-harga-latar: #332510;
+
+  --color-bahaya: #f06a5e;
+
+  color-scheme: dark;
+}
+
+html.dark .text-utama {
+  color: #52c496;
+}
+
+html.dark .bg-bahaya {
+  background-color: #b42318;
+  color: #ffffff;
 }
 
 :focus-visible {

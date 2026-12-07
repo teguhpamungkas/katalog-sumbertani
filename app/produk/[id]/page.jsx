@@ -2,6 +2,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import GaleriProduk from "@/components/GaleriProduk";
 import KartuProduk from "@/components/KartuProduk";
+import TombolBagikan from "@/components/TombolBagikan";
+import TombolFavorit from "@/components/TombolFavorit";
+import TombolTambahKeranjang from "@/components/TombolTambahKeranjang";
 import TombolWhatsApp from "@/components/TombolWhatsApp";
 import { ambilInfoHarga, formatRupiah } from "@/lib/format";
 import { ambilDaftarFoto } from "@/lib/foto";
@@ -70,7 +73,7 @@ export default async function HalamanDetailProduk({ params }) {
               <span
                 className={`rounded-md px-2 py-0.5 text-xs font-semibold ${
                   badge === "Terlaris"
-                    ? "bg-harga text-white"
+                    ? "border border-garis bg-harga-latar text-harga"
                     : "bg-utama text-white"
                 }`}
               >
@@ -93,7 +96,12 @@ export default async function HalamanDetailProduk({ params }) {
             <p className="text-sm text-teks-lembut">Stok tersedia: {produk.stok}</p>
           )}
           <p className="max-w-prose leading-relaxed text-teks-lembut">{produk.deskripsi}</p>
-          <TombolWhatsApp produk={produk} />
+          <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+            <TombolWhatsApp produk={produk} />
+            <TombolTambahKeranjang produk={produk} />
+            <TombolFavorit produk={produk} />
+            <TombolBagikan nama={produk.nama} />
+          </div>
         </div>
       </article>
 

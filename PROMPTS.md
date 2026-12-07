@@ -223,3 +223,70 @@ Membuat `lib/stok.js` (`isProdukHabis`), menambahkan penanda **"Habis"** pada `c
 
 **Perbaikan:**
 Menambahkan penanganan fallback di `simpanKeTabelProduk` jika kolom `stok` belum ditambahkan di database Supabase.
+
+
+### US-20 Harga coret dan badge
+
+**Prompt:**
+Sebagai pengunjung, saya ingin melihat harga diskon dan label produk, supaya saya tahu mana yang sedang promo atau baru.
+
+**Hasil:**
+Menambahkan helper `ambilInfoHarga` di `lib/format.js`, menampilkan harga promo dan harga normal dicoret (`line-through`) serta badge **Baru** / **Terlaris** di `components/KartuProduk.jsx` dan `app/produk/[id]/page.jsx`, menyesuaikan pesan harga di `components/TombolWhatsApp.jsx`, serta menambahkan kolom `harga_diskon` dan pilihan `badge` di `components/FormProduk.jsx`, `components/TabelProduk.jsx`, dan `app/admin/actions.js`.
+
+**Perbaikan:**
+Menambahkan validasi di server agar `harga_diskon` harus lebih kecil dari harga normal serta fallback jika kolom `harga_diskon` atau `badge` belum dibuat di tabel Supabase.
+
+### US-21 Keranjang, pesan semua via WhatsApp
+
+**Prompt:**
+Sebagai pengunjung, saya ingin memesan beberapa produk sekaligus, supaya tidak perlu mengirim pesan satu per satu.
+
+**Hasil:**
+Membuat `components/KeranjangContext.jsx` (penyimpanan `localStorage` agar isi keranjang bertahan saat pindah halaman), `components/TombolTambahKeranjang.jsx` (dipasang di `components/KartuProduk.jsx` dan `app/produk/[id]/page.jsx`), `components/TombolKeranjangHeader.jsx` di `components/Header.jsx`, serta halaman `app/keranjang/page.jsx` untuk mengubah jumlah, menghapus item, melihat total harga, dan mengirim seluruh pesanan sekaligus lewat tombol **"Pesan semua via WhatsApp"** ke nomor di `lib/toko.js`.
+
+**Perbaikan:**
+Memisahkan area klik tautan produk dan tombol **"Tambah ke keranjang"** di `KartuProduk`, serta menonaktifkan penambahan ke keranjang jika stok produk habis.
+
+### US-22 Halaman Tentang dan kontak toko
+
+**Prompt:**
+Sebagai pengunjung, saya ingin tahu siapa pemilik toko dan cara menghubunginya, supaya saya percaya pada toko ini.
+
+**Hasil:**
+Membuat halaman `app/tentang/page.jsx` (`/tentang`) yang menampilkan profil toko, alamat, jam buka, dan kontak WhatsApp dari `lib/toko.js`, serta menautkannya dari `components/Header.jsx` dan `components/Footer.jsx`.
+
+**Perbaikan:**
+Menambahkan tombol langsung **"Hubungi via WhatsApp"** dan **"Lihat katalog produk"** di halaman `/tentang`.
+
+### US-23 Bagikan atau salin link produk
+
+**Prompt:**
+Sebagai pengunjung, saya ingin membagikan produk ke teman, supaya mereka bisa melihatnya.
+
+**Hasil:**
+Membuat `components/TombolBagikan.jsx` dan memasangnya di `app/produk/[id]/page.jsx` menggunakan Web Share API (`navigator.share`) dengan fallback salin clipboard (`navigator.clipboard.writeText`), lengkap dengan umpan balik **"Link tersalin"**.
+
+**Perbaikan:**
+Menambahkan fallback `document.execCommand("copy")` jika API clipboard tidak tersedia.
+
+### US-24 Favorit tersimpan di browser
+
+**Prompt:**
+Sebagai pengunjung, saya ingin menandai produk favorit, supaya mudah menemukannya lagi.
+
+**Hasil:**
+Membuat `components/FavoritContext.jsx` (tersimpan di `localStorage`), `components/TombolFavorit.jsx` (di `components/KartuProduk.jsx` dan `app/produk/[id]/page.jsx`), `components/TombolFavoritHeader.jsx` di `components/Header.jsx`, dan halaman `app/favorit/page.jsx` yang hanya menampilkan produk favorit.
+
+**Perbaikan:**
+Menempatkan tombol ikon hati di luar elemen `<Link>` pada kartu produk agar dapat ditekan tanpa berpindah halaman.
+
+### US-25 Mode gelap
+
+**Prompt:**
+Sebagai pengunjung, saya ingin memilih tampilan gelap, supaya nyaman dilihat di malam hari.
+
+**Hasil:**
+Menambahkan variasi warna mode gelap pada token CSS di `app/globals.css` (`html.dark`), membuat tombol pengubah tema `components/TombolTema.jsx` di `components/Header.jsx` yang tersimpan di `localStorage` (`katalog_tema_v1`), serta menambahkan skrip inisialisasi di `app/layout.jsx`.
+
+**Perbaikan:**
+Menyesuaikan kontras warna token (`text-utama`, `bg-bahaya`, `harga`, `harga-latar`, dan badge **Terlaris**) agar seluruh teks tetap terbaca jelas baik di mode terang maupun mode gelap.
